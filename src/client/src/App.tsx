@@ -3,8 +3,26 @@ import { DisplayNameScreen } from './components/DisplayNameScreen';
 import { ChatRoomScreen } from './components/ChatRoomScreen';
 import type { Room } from './types';
 
+const DISPLAY_NAME_STORAGE_KEY = 'chat_room_display_name';
+const MAX_DISPLAY_NAME_LENGTH = 30;
+
+function readStoredDisplayName(): string | null {
+  try {
+    const saved = window.localStorage.getItem(DISPLAY_NAME_STORAGE_KEY);
+    if (!saved) return null;
+    const trimmed = saved.trim();
+    if (trimmed.length >= 1 && trimmed.length <= MAX_DISPLAY_NAME_LENGTH) {
+      return trimmed;
+    }
+    window.localStorage.removeItem(DISPLAY_NAME_STORAGE_KEY);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function App() {
-  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(readStoredDisplayName);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
   const [loadingRooms, setLoadingRooms] = useState(false);
@@ -42,8 +60,31 @@ export function App() {
     }
   }, [displayName, fetchRooms]);
 
+  const handleConfirmDisplayName = useCallback((name: string) => {
+    const trimmed = name.trim();
+    if (trimmed.length < 1 || trimmed.length > MAX_DISPLAY_NAME_LENGTH) return;
+    try {
+      window.localStorage.setItem(DISPLAY_NAME_STORAGE_KEY, trimmed);
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+    setDisplayName(trimmed);
+  }, []);
+
+  const handleClearDisplayName = useCallback(() => {
+    try {
+      window.localStorage.removeItem(DISPLAY_NAME_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    setDisplayName(null);
+    setRooms([]);
+    setActiveRoom(null);
+    setRoomsError(null);
+  }, []);
+
   if (!displayName) {
-    return <DisplayNameScreen onConfirm={(name) => setDisplayName(name)} />;
+    return <DisplayNameScreen onConfirm={handleConfirmDisplayName} />;
   }
 
   if (loadingRooms && !activeRoom) {
@@ -71,12 +112,7 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setDisplayName(null);
-                setRooms([]);
-                setActiveRoom(null);
-                setRoomsError(null);
-              }}
+              onClick={handleClearDisplayName}
               className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 transition-colors"
             >
               Back
@@ -93,12 +129,7 @@ export function App() {
       room={activeRoom}
       displayName={displayName}
       onSelectRoom={(nextRoom) => setActiveRoom(nextRoom)}
-      onChangeDisplayName={() => {
-        setDisplayName(null);
-        setRooms([]);
-        setActiveRoom(null);
-        setRoomsError(null);
-      }}
+      onChangeDisplayName={handleClearDisplayName}
     />
   );
 }

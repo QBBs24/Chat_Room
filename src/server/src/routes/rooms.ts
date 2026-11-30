@@ -3,12 +3,11 @@ import multer, { MulterError } from 'multer';
 import type { PrismaClient } from '@prisma/client';
 import { extractPlainText, sanitizeTipTapHtml } from '../utils/sanitize.js';
 import {
-  DISPLAY_NAME_REQUIRED_ERROR,
   isAllowedImageMimeType,
-  isValidDisplayName,
   isValidUuidV4,
   MAX_IMAGE_SIZE_BYTES,
   MAX_TEXT_LENGTH,
+  validateDisplayName,
 } from '../utils/validation.js';
 import type { UploadedImageResult } from '../services/seaweedfs.js';
 import {
@@ -128,10 +127,12 @@ export function createRoomsRouter(deps: RoomsRouterDeps): Router {
       content?: string;
     };
 
-    if (!isValidDisplayName(displayName)) {
-      res.status(400).json({ error: DISPLAY_NAME_REQUIRED_ERROR });
+    const nameCheck = validateDisplayName(displayName);
+    if (!nameCheck.valid) {
+      res.status(400).json({ error: nameCheck.error });
       return;
     }
+    const cleanDisplayName = nameCheck.value;
 
     if (!isValidUuidV4(clientMessageId)) {
       res.status(400).json({ error: 'clientMessageId must be a valid UUID v4.' });
@@ -200,7 +201,7 @@ export function createRoomsRouter(deps: RoomsRouterDeps): Router {
           data: {
             clientMessageId,
             roomId,
-            senderName: displayName.trim(),
+            senderName: cleanDisplayName,
             content: hasText ? sanitizedHtml : null,
             format: 'tiptap-html',
             version: 1,

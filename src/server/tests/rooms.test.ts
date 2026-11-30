@@ -96,6 +96,29 @@ describe('Chat Rooms API', () => {
     expect(res.body.error).toBe('You must type in a display name before joining a chat room.');
   });
 
+  it('rejects display names exceeding 30 characters and trims valid 1-30 char names', async () => {
+    const app = createApp(deps as unknown as Parameters<typeof createApp>[0]);
+
+    const tooLongRes = await request(app)
+      .post('/api/rooms/1/messages')
+      .field('displayName', 'a'.repeat(31))
+      .field('clientMessageId', uuidv4())
+      .field('content', '<p>Hello</p>');
+
+    expect(tooLongRes.status).toBe(400);
+    expect(tooLongRes.body.error).toBe('Display name must be between 1 and 30 characters.');
+
+    const exact30WithSpaces = `  ${'b'.repeat(30)}  `;
+    const okRes = await request(app)
+      .post('/api/rooms/1/messages')
+      .field('displayName', exact30WithSpaces)
+      .field('clientMessageId', uuidv4())
+      .field('content', '<p>Hello</p>');
+
+    expect(okRes.status).toBe(201);
+    expect(okRes.body.message.senderName).toBe('b'.repeat(30));
+  });
+
   it('denies empty or whitespace-only messages without an image', async () => {
     const app = createApp(deps as unknown as Parameters<typeof createApp>[0]);
     const res = await request(app)

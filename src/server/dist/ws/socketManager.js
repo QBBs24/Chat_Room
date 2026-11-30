@@ -1,6 +1,6 @@
 import { WebSocket, WebSocketServer } from 'ws';
 import { v4 as uuidv4 } from 'uuid';
-import { DISPLAY_NAME_REQUIRED_ERROR, isValidDisplayName } from '../utils/validation.js';
+import { validateDisplayName } from '../utils/validation.js';
 export class SocketManager {
     connections = new Map();
     wss = null;
@@ -49,11 +49,12 @@ export class SocketManager {
             return;
         }
         if (type === 'join') {
-            if (!isValidDisplayName(displayName)) {
+            const nameCheck = validateDisplayName(displayName);
+            if (!nameCheck.valid) {
                 this.send(member.ws, {
                     type: 'error',
                     connectionId,
-                    message: DISPLAY_NAME_REQUIRED_ERROR,
+                    message: nameCheck.error,
                 });
                 return;
             }
@@ -66,7 +67,7 @@ export class SocketManager {
                 });
                 return;
             }
-            const cleanName = displayName.trim();
+            const cleanName = nameCheck.value;
             member.displayName = cleanName;
             member.roomId = parsedRoomId;
             console.log(`[WS join] connectionId=${connectionId} roomId=${parsedRoomId} displayName="${cleanName}"`);

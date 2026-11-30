@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { MessageSquare } from 'lucide-react';
 
+const MAX_DISPLAY_NAME_LENGTH = 30;
+
 interface DisplayNameScreenProps {
   onConfirm: (displayName: string) => void;
 }
@@ -9,11 +11,17 @@ export function DisplayNameScreen({ onConfirm }: DisplayNameScreenProps) {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const trimmedLength = name.trim().length;
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
       setError('You must type in a display name before joining a chat room.');
+      return;
+    }
+    if (trimmed.length > MAX_DISPLAY_NAME_LENGTH) {
+      setError(`Display name must be between 1 and ${MAX_DISPLAY_NAME_LENGTH} characters.`);
       return;
     }
     setError(null);
@@ -50,6 +58,18 @@ export function DisplayNameScreen({ onConfirm }: DisplayNameScreenProps) {
               placeholder="Enter your display name..."
               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
             />
+            <div className="mt-1 flex items-center justify-between text-xs">
+              <span className="text-slate-500">1–{MAX_DISPLAY_NAME_LENGTH} characters</span>
+              <span
+                className={
+                  trimmedLength > MAX_DISPLAY_NAME_LENGTH
+                    ? 'text-rose-400 font-medium'
+                    : 'text-slate-500'
+                }
+              >
+                {trimmedLength} / {MAX_DISPLAY_NAME_LENGTH}
+              </span>
+            </div>
           </div>
 
           {error && (

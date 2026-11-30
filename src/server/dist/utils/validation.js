@@ -1,6 +1,8 @@
 export const MAX_TEXT_LENGTH = 2000;
 export const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_DISPLAY_NAME_LENGTH = 30;
 export const DISPLAY_NAME_REQUIRED_ERROR = 'You must type in a display name before joining a chat room.';
+export const DISPLAY_NAME_LENGTH_ERROR = 'Display name must be between 1 and 30 characters.';
 const UUID_V4_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
     'image/jpeg',
@@ -15,8 +17,21 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
 export function isValidUuidV4(value) {
     return typeof value === 'string' && UUID_V4_REGEX.test(value.trim());
 }
+export function validateDisplayName(value) {
+    if (typeof value !== 'string') {
+        return { valid: false, error: DISPLAY_NAME_REQUIRED_ERROR };
+    }
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+        return { valid: false, error: DISPLAY_NAME_REQUIRED_ERROR };
+    }
+    if (trimmed.length > MAX_DISPLAY_NAME_LENGTH) {
+        return { valid: false, error: DISPLAY_NAME_LENGTH_ERROR };
+    }
+    return { valid: true, value: trimmed };
+}
 export function isValidDisplayName(value) {
-    return typeof value === 'string' && value.trim().length > 0;
+    return validateDisplayName(value).valid;
 }
 export function isAllowedImageMimeType(mimeType) {
     return ALLOWED_IMAGE_MIME_TYPES.has(mimeType.toLowerCase());

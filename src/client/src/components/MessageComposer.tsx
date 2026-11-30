@@ -295,7 +295,7 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
       )}
 
       <div className="rounded-xl border border-slate-700 bg-slate-950">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-2.5 py-1.5 bg-slate-900/60 rounded-t-xl">
+        <div className="relative flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-2.5 py-1.5 bg-slate-900/60 rounded-t-xl">
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -345,7 +345,7 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
             >
               <ListOrdered className="h-4 w-4" />
             </button>
-            <div className="relative">
+            <div className="sm:relative">
               <button
                 type="button"
                 onClick={toggleLinkPopup}
@@ -363,7 +363,7 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
                 <div
                   role="dialog"
                   aria-label="Insert hyperlink"
-                  className="absolute bottom-full left-0 mb-2 w-72 sm:w-80 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-2xl z-20 space-y-2.5"
+                  className="absolute bottom-full left-0 right-0 sm:right-auto mb-2 sm:w-80 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-2xl z-20 space-y-2.5"
                 >
                   <div>
                     <label
@@ -483,15 +483,15 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
 
         <EditorContent editor={editor} />
 
-        <div className="flex items-center justify-between border-t border-slate-800/80 px-3 py-2 bg-slate-900/40">
-          <span className="text-[11px] text-slate-500">
-            Supports bold, italic, lists, links &amp; 1 picture (max 10 MB)
+        <div className="flex items-center justify-between gap-2 border-t border-slate-800/80 px-3 py-2 bg-slate-900/40">
+          <span className="min-w-0 truncate text-[11px] text-slate-500">
+            <span className="hidden sm:inline">Supports bold, italic, lists, links &amp; 1 picture (max 10 MB)</span>
           </span>
           <button
             type="button"
             onClick={() => handleSubmit()}
             disabled={!canSend}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <Send className="h-3.5 w-3.5" />
             {sending ? 'Sending...' : 'Send'}
