@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/chatroomscreen.tsx","./src/components/displaynamescreen.tsx","./src/components/messagecomposer.tsx","./src/components/roomlistscreen.tsx","./src/utils/sanitize.ts"],"version":"5.9.3"}

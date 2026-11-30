@@ -1,0 +1,31 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Room {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  messages    Message[]
+}
+
+model Message {
+  messageId       Int      @id @default(autoincrement())
+  clientMessageId String   @unique
+  roomId          Int
+  room            Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  senderName      String
+  content         String?
+  format          String   @default("tiptap-html")
+  version         Int      @default(1)
+  imageUrl        String?
+  createdAt       DateTime @default(now())
+
+  @@index([roomId, messageId])
+}
