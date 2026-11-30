@@ -35,9 +35,13 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
   const [sending, setSending] = useState(false);
   const [pendingRetryId, setPendingRetryId] = useState<string | null>(null);
   const [showLinkInput, setShowLinkInput] = useState(false);
+  const [linkText, setLinkText] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const linkTextInputRef = useRef<HTMLInputElement | null>(null);
+  const handleSubmitRef = useRef<() => Promise<void>>(async () => {});
 
   const editor = useEditor({
     extensions: [
@@ -61,6 +65,14 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
       attributes: {
         class:
           'tiptap-content min-h-[72px] max-h-44 overflow-y-auto px-3 py-2 text-sm text-slate-100',
+      },
+      handleKeyDown: (_view, event) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          void handleSubmitRef.current();
+          return true;
+        }
+        return false;
       },
     },
     onUpdate: ({ editor: currentEditor }) => {
@@ -114,22 +126,64 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
     setPendingRetryId(null);
   };
 
+  const closeLinkPopup = () => {
+    setShowLinkInput(false);
+    setLinkText('');
+    setLinkUrl('');
+    setLinkError(null);
+  };
+
+  const toggleLinkPopup = () => {
+    if (showLinkInput) {
+      closeLinkPopup();
+      return;
+    }
+
+    if (editor) {
+      const { from, to } = editor.state.selection;
+      const selectedText = from !== to ? editor.state.doc.textBetween(from, to, ' ') : '';
+      const existingHref = (editor.getAttributes('link').href as string | undefined) ?? '';
+      setLinkText(selectedText);
+      setLinkUrl(existingHref);
+    }
+    setLinkError(null);
+    setShowLinkInput(true);
+    setTimeout(() => {
+      linkTextInputRef.current?.focus();
+    }, 0);
+  };
+
   const applyLink = () => {
     if (!editor) return;
-    const trimmed = linkUrl.trim();
-    if (!trimmed) {
-      editor.chain().focus().unsetLink().run();
-      setShowLinkInput(false);
-      setLinkUrl('');
+    const trimmedText = linkText.trim();
+    const trimmedUrl = linkUrl.trim();
+
+    if (!trimmedText) {
+      setLinkError('Please enter the text content for the hyperlink.');
       return;
     }
-    if (!isSafeLinkUrl(trimmed)) {
-      setError('Links must start with http://, https://, or mailto:.');
+
+    if (!trimmedUrl) {
+      setLinkError('Please enter a link URL.');
       return;
     }
-    editor.chain().focus().extendMarkRange('link').setLink({ href: trimmed }).run();
-    setShowLinkInput(false);
-    setLinkUrl('');
+
+    if (!isSafeLinkUrl(trimmedUrl)) {
+      setLinkError('Please enter a valid link starting with http://, https://, or mailto:.');
+      return;
+    }
+
+    editor
+      .chain()
+      .focus()
+      .insertContent({
+        type: 'text',
+        text: trimmedText,
+        marks: [{ type: 'link', attrs: { href: trimmedUrl } }],
+      })
+      .run();
+
+    closeLinkPopup();
     setError(null);
   };
 
@@ -173,6 +227,8 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
       setSending(false);
     }
   };
+
+  handleSubmitRef.current = () => handleSubmit();
 
   const isOverLimit = charCount > MAX_TEXT_LENGTH;
   const canSend = (hasNonWhitespaceText || imageFile !== null) && !isOverLimit && !sending;
@@ -223,43 +279,8 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
         </div>
       )}
 
-      {showLinkInput && (
-        <div className="mb-2.5 flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950 p-2">
-          <input
-            type="url"
-            value={linkUrl}
-            onChange={(e) => setLinkUrl(e.target.value)}
-            placeholder="https://example.com"
-            className="flex-1 bg-transparent text-xs text-slate-100 placeholder-slate-500 focus:outline-none"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                applyLink();
-              }
-            }}
-          />
-          <button
-            type="button"
-            onClick={applyLink}
-            className="rounded bg-sky-500 px-2.5 py-1 text-xs font-medium text-slate-950 hover:bg-sky-400"
-          >
-            Apply
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowLinkInput(false);
-              setLinkUrl('');
-            }}
-            className="rounded px-2 py-1 text-xs text-slate-400 hover:text-slate-200"
-          >
-            Cancel
-          </button>
-        </div>
-      )}
-
-      <div className="rounded-xl border border-slate-700 bg-slate-950 overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-2.5 py-1.5 bg-slate-900/60">
+      <div className="rounded-xl border border-slate-700 bg-slate-950">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-2.5 py-1.5 bg-slate-900/60 rounded-t-xl">
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -309,18 +330,113 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
             >
               <ListOrdered className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => setShowLinkInput((prev) => !prev)}
-              className={`rounded p-1.5 text-xs transition-colors ${
-                editor?.isActive('link') || showLinkInput
-                  ? 'bg-sky-500/20 text-sky-400'
-                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-              }`}
-              title="Hyperlink"
-            >
-              <LinkIcon className="h-4 w-4" />
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={toggleLinkPopup}
+                className={`rounded p-1.5 text-xs transition-colors ${
+                  editor?.isActive('link') || showLinkInput
+                    ? 'bg-sky-500/20 text-sky-400'
+                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                }`}
+                title="Hyperlink"
+              >
+                <LinkIcon className="h-4 w-4" />
+              </button>
+
+              {showLinkInput && (
+                <div
+                  role="dialog"
+                  aria-label="Insert hyperlink"
+                  className="absolute bottom-full left-0 mb-2 w-72 sm:w-80 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-2xl z-20 space-y-2.5"
+                >
+                  <div>
+                    <label
+                      htmlFor="hyperlink-text"
+                      className="block text-[11px] font-medium text-slate-300 mb-1"
+                    >
+                      Text content
+                    </label>
+                    <input
+                      ref={linkTextInputRef}
+                      id="hyperlink-text"
+                      type="text"
+                      value={linkText}
+                      onChange={(e) => {
+                        setLinkText(e.target.value);
+                        if (linkError) setLinkError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          applyLink();
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          closeLinkPopup();
+                        }
+                      }}
+                      placeholder="Display text..."
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="hyperlink-url"
+                      className="block text-[11px] font-medium text-slate-300 mb-1"
+                    >
+                      Link
+                    </label>
+                    <input
+                      id="hyperlink-url"
+                      type="url"
+                      value={linkUrl}
+                      onChange={(e) => {
+                        setLinkUrl(e.target.value);
+                        if (linkError) setLinkError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          applyLink();
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          closeLinkPopup();
+                        }
+                      }}
+                      placeholder="https://example.com"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none"
+                    />
+                  </div>
+
+                  {linkError && (
+                    <p
+                      role="alert"
+                      className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-300"
+                    >
+                      {linkError}
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={closeLinkPopup}
+                      className="rounded-lg px-2.5 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={applyLink}
+                      className="rounded-lg bg-sky-500 px-3 py-1 text-xs font-semibold text-slate-950 hover:bg-sky-400 transition-colors"
+                    >
+                      Submit
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="mx-1 h-4 w-px bg-slate-800" />
 

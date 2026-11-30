@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "dev:seaweedfs": "..\\seaweedfs\\bin\\weed.exe server -dir=..\\seaweedfs\\data -filer -s3 -s3.config=..\\seaweedfs\\config\\s3.json -master.port=9333 -filer.port=8888",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
     "build": "npm --prefix server run build && npm --prefix client run build",

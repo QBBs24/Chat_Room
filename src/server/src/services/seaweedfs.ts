@@ -9,6 +9,32 @@ export interface UploadedImageResult {
   imageUrl: string;
 }
 
+async function fetchFromSeaweedFS(
+  targetUrl: string,
+  init?: RequestInit
+): Promise<Response> {
+  try {
+    return await fetch(targetUrl, init);
+  } catch (err) {
+    const causeCode =
+      err instanceof Error &&
+      'cause' in err &&
+      typeof err.cause === 'object' &&
+      err.cause !== null &&
+      'code' in err.cause
+        ? (err.cause as { code?: string }).code
+        : undefined;
+
+    if (causeCode === 'ECONNREFUSED') {
+      throw new Error(
+        `SeaweedFS filer is unreachable at ${FILER_URL}. Make sure SeaweedFS is running (e.g., "npm run dev:seaweedfs").`,
+        { cause: err }
+      );
+    }
+    throw err;
+  }
+}
+
 export async function uploadImageToSeaweedFS(
   buffer: Buffer,
   originalName: string,
@@ -23,7 +49,7 @@ export async function uploadImageToSeaweedFS(
   const blob = new Blob([new Uint8Array(buffer)], { type: mimeType });
   formData.append('file', blob, filename);
 
-  const response = await fetch(targetUrl, {
+  const response = await fetchFromSeaweedFS(targetUrl, {
     method: 'POST',
     body: formData,
   });
@@ -44,5 +70,5 @@ export async function uploadImageToSeaweedFS(
 export async function fetchImageFromSeaweedFS(filename: string): Promise<Response> {
   const cleanName = path.basename(filename);
   const targetUrl = `${FILER_URL.replace(/\/$/, '')}${BUCKET_PATH}/${cleanName}`;
-  return fetch(targetUrl);
+  return fetchFromSeaweedFS(targetUrl);
 }

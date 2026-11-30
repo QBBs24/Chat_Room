@@ -1,31 +1,104 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { DisplayNameScreen } from './components/DisplayNameScreen';
-import { RoomListScreen } from './components/RoomListScreen';
 import { ChatRoomScreen } from './components/ChatRoomScreen';
 import type { Room } from './types';
 
 export function App() {
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [rooms, setRooms] = useState<Room[]>([]);
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
+  const [loadingRooms, setLoadingRooms] = useState(false);
+  const [roomsError, setRoomsError] = useState<string | null>(null);
+
+  const fetchRooms = useCallback(async () => {
+    setLoadingRooms(true);
+    setRoomsError(null);
+    try {
+      const res = await fetch('/api/rooms');
+      const data = (await res.json()) as { rooms?: Room[]; error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to load chat rooms.');
+      }
+      const loadedRooms = data.rooms ?? [];
+      setRooms(loadedRooms);
+      if (loadedRooms.length === 0) {
+        setRoomsError('No chat rooms available.');
+        setActiveRoom(null);
+      } else {
+        setActiveRoom((prev) =>
+          prev && loadedRooms.some((r) => r.id === prev.id) ? prev : loadedRooms[0]
+        );
+      }
+    } catch (err) {
+      setRoomsError(err instanceof Error ? err.message : 'Failed to load chat rooms.');
+    } finally {
+      setLoadingRooms(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (displayName) {
+      void fetchRooms();
+    }
+  }, [displayName, fetchRooms]);
 
   if (!displayName) {
     return <DisplayNameScreen onConfirm={(name) => setDisplayName(name)} />;
   }
 
-  if (!activeRoom) {
+  if (loadingRooms && !activeRoom) {
     return (
-      <RoomListScreen
-        displayName={displayName}
-        onJoinRoom={(room) => setActiveRoom(room)}
-      />
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-300 text-sm">
+        Entering chat room...
+      </div>
+    );
+  }
+
+  if (roomsError || !activeRoom) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
+        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-6 text-center shadow-2xl space-y-4">
+          <p role="alert" className="text-sm text-rose-300">
+            {roomsError || 'No chat rooms available.'}
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => void fetchRooms()}
+              className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-sky-400 transition-colors"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDisplayName(null);
+                setRooms([]);
+                setActiveRoom(null);
+                setRoomsError(null);
+              }}
+              className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 transition-colors"
+            >
+              Back
+            </button>
+          </div>
+        </div>
+      </div>
     );
   }
 
   return (
     <ChatRoomScreen
+      rooms={rooms}
       room={activeRoom}
       displayName={displayName}
-      onLeave={() => setActiveRoom(null)}
+      onSelectRoom={(nextRoom) => setActiveRoom(nextRoom)}
+      onChangeDisplayName={() => {
+        setDisplayName(null);
+        setRooms([]);
+        setActiveRoom(null);
+        setRoomsError(null);
+      }}
     />
   );
 }

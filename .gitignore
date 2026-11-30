@@ -1,3 +1,7 @@
 .env
-client/node_modules
-server/node_modules
+src/client/node_modules
+src/server/node_modules
+seaweedfs/bin/
+seaweedfs/data/
+seaweedfs/logs/
+seaweedfs/config/s3.json

@@ -54,7 +54,7 @@ export function RoomListScreen({ displayName, onJoinRoom }: RoomListScreenProps)
           <div>
             <h1 className="text-xl font-semibold text-white">Available Chat Rooms</h1>
             <p className="text-sm text-slate-400 mt-0.5">
-              Signed in as <span className="text-sky-400 font-medium">{displayName}</span>
+              Chatting as <span className="text-sky-400 font-medium">{displayName}</span>
             </p>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-slate-400 bg-slate-800/80 px-3 py-1.5 rounded-full">
