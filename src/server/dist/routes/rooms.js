@@ -2,6 +2,7 @@ import { Router } from 'express';
 import multer, { MulterError } from 'multer';
 import { extractPlainText, sanitizeTipTapHtml } from '../utils/sanitize.js';
 import { DISPLAY_NAME_REQUIRED_ERROR, isAllowedImageMimeType, isValidDisplayName, isValidUuidV4, MAX_IMAGE_SIZE_BYTES, MAX_TEXT_LENGTH, } from '../utils/validation.js';
+import { ImageValidationError, processUploadedImage, } from '../services/imageProcessor.js';
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -10,7 +11,7 @@ const upload = multer({
     },
     fileFilter: (_req, file, cb) => {
         if (!isAllowedImageMimeType(file.mimetype)) {
-            cb(new Error('Only picture attachments (JPEG, PNG, GIF, WebP, AVIF, BMP) are allowed.'));
+            cb(new Error('Only PNG, JPEG, HEIC, HEIF, TIFF, and BMP images are allowed (GIF and WebP are not accepted).'));
             return;
         }
         cb(null, true);
@@ -126,9 +127,22 @@ export function createRoomsRouter(deps) {
                 return;
             }
             let imageUrl = null;
+            let fullImageUrl = null;
             if (file) {
-                const uploaded = await uploadImage(file.buffer, file.originalname, file.mimetype);
+                let processed;
+                try {
+                    processed = await processUploadedImage(file.buffer);
+                }
+                catch (imgErr) {
+                    if (imgErr instanceof ImageValidationError) {
+                        res.status(400).json({ error: imgErr.message });
+                        return;
+                    }
+                    throw imgErr;
+                }
+                const uploaded = await uploadImage(processed.chatBuffer, processed.fullBuffer);
                 imageUrl = uploaded.imageUrl;
+                fullImageUrl = uploaded.fullImageUrl;
             }
             try {
                 const saved = await prisma.message.create({
@@ -140,6 +154,7 @@ export function createRoomsRouter(deps) {
                         format: 'tiptap-html',
                         version: 1,
                         imageUrl,
+                        fullImageUrl,
                     },
                 });
                 broadcastToRoom(roomId, {

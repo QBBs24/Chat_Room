@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Hash, LogOut, Wifi, WifiOff } from 'lucide-react';
+import { Hash, LogOut, Wifi, WifiOff, X } from 'lucide-react';
 import type { ChatMessage, Room, WsIncomingEvent } from '../types';
 import { sanitizeMessageHtml } from '../utils/sanitize';
 import { MessageComposer } from './MessageComposer';
@@ -23,6 +23,7 @@ export function ChatRoomScreen({
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [fullscreenImageUrl, setFullscreenImageUrl] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const connectionIdRef = useRef<string | null>(null);
@@ -126,6 +127,17 @@ export function ChatRoomScreen({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
+
+  useEffect(() => {
+    if (!fullscreenImageUrl) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFullscreenImageUrl(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [fullscreenImageUrl]);
 
   const handleSendMessage = async ({
     clientMessageId,
@@ -293,18 +305,20 @@ export function ChatRoomScreen({
                       />
                     )}
                     {msg.imageUrl && (
-                      <a
-                        href={msg.imageUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block mt-2"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFullscreenImageUrl(msg.fullImageUrl ?? msg.imageUrl)
+                        }
+                        className="block mt-2 cursor-zoom-in text-left focus:outline-none focus:ring-2 focus:ring-sky-500 rounded-lg"
+                        title="View full-screen image"
                       >
                         <img
                           src={msg.imageUrl}
                           alt="Message attachment"
                           className="max-h-72 rounded-lg border border-slate-700/80 object-contain"
                         />
-                      </a>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -316,6 +330,36 @@ export function ChatRoomScreen({
 
         <MessageComposer onSend={handleSendMessage} />
       </div>
+
+      {fullscreenImageUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full-screen image viewer"
+          onClick={() => setFullscreenImageUrl(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4 sm:p-8"
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setFullscreenImageUrl(null);
+            }}
+            aria-label="Close full-screen image"
+            className="fixed top-4 right-4 z-10 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/90 px-3 py-2 text-xs font-medium text-slate-100 shadow-lg hover:bg-slate-800 hover:text-white transition-colors"
+          >
+            <span>Close</span>
+            <X className="h-4 w-4" />
+          </button>
+
+          <img
+            src={fullscreenImageUrl}
+            alt="Full-screen attachment"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 }

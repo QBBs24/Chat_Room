@@ -14,6 +14,7 @@ export interface ChatMessage {
   format: string;
   version: number;
   imageUrl: string | null;
+  fullImageUrl: string | null;
   createdAt: string;
 }
 

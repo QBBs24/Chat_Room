@@ -11,13 +11,16 @@ import {
   MAX_TEXT_LENGTH,
 } from '../utils/validation.js';
 import type { UploadedImageResult } from '../services/seaweedfs.js';
+import {
+  ImageValidationError,
+  processUploadedImage,
+} from '../services/imageProcessor.js';
 
 export interface RoomsRouterDeps {
   prisma: Pick<PrismaClient, 'room' | 'message'>;
   uploadImage: (
-    buffer: Buffer,
-    originalName: string,
-    mimeType: string
+    chatBuffer: Buffer,
+    fullBuffer: Buffer
   ) => Promise<UploadedImageResult>;
   broadcastToRoom: (roomId: number, payload: Record<string, unknown>) => void;
 }
@@ -30,7 +33,11 @@ const upload = multer({
   },
   fileFilter: (_req, file, cb) => {
     if (!isAllowedImageMimeType(file.mimetype)) {
-      cb(new Error('Only picture attachments (JPEG, PNG, GIF, WebP, AVIF, BMP) are allowed.'));
+      cb(
+        new Error(
+          'Only PNG, JPEG, HEIC, HEIF, TIFF, and BMP images are allowed (GIF and WebP are not accepted).'
+        )
+      );
       return;
     }
     cb(null, true);
@@ -171,9 +178,21 @@ export function createRoomsRouter(deps: RoomsRouterDeps): Router {
       }
 
       let imageUrl: string | null = null;
+      let fullImageUrl: string | null = null;
       if (file) {
-        const uploaded = await uploadImage(file.buffer, file.originalname, file.mimetype);
+        let processed;
+        try {
+          processed = await processUploadedImage(file.buffer);
+        } catch (imgErr) {
+          if (imgErr instanceof ImageValidationError) {
+            res.status(400).json({ error: imgErr.message });
+            return;
+          }
+          throw imgErr;
+        }
+        const uploaded = await uploadImage(processed.chatBuffer, processed.fullBuffer);
         imageUrl = uploaded.imageUrl;
+        fullImageUrl = uploaded.fullImageUrl;
       }
 
       try {
@@ -186,6 +205,7 @@ export function createRoomsRouter(deps: RoomsRouterDeps): Router {
             format: 'tiptap-html',
             version: 1,
             imageUrl,
+            fullImageUrl,
           },
         });
 

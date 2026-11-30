@@ -17,6 +17,17 @@ import { isSafeLinkUrl, sanitizeMessageHtml } from '../utils/sanitize';
 
 const MAX_TEXT_LENGTH = 2000;
 const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/heic',
+  'image/heif',
+  'image/tiff',
+  'image/bmp',
+  'image/x-ms-bmp',
+]);
+const ALLOWED_IMAGE_EXTENSIONS = /\.(png|jpe?g|heic|heif|tiff?|bmp)$/i;
 
 interface MessageComposerProps {
   onSend: (payload: {
@@ -97,8 +108,12 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
     e.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
-      setError('Only picture attachments (JPEG, PNG, GIF, WebP, etc.) are allowed.');
+    const mime = file.type.toLowerCase();
+    const isAllowedMime = mime ? ALLOWED_IMAGE_MIME_TYPES.has(mime) : ALLOWED_IMAGE_EXTENSIONS.test(file.name);
+    if (!isAllowedMime) {
+      setError(
+        'Only PNG, JPEG, HEIC, HEIF, TIFF, and BMP images are allowed (GIF, WebP, and SVG are not accepted).'
+      );
       return;
     }
 
@@ -443,7 +458,7 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept=".png,.jpg,.jpeg,.heic,.heif,.tif,.tiff,.bmp,image/png,image/jpeg,image/heic,image/heif,image/tiff,image/bmp"
               onChange={handleFileChange}
               className="hidden"
             />

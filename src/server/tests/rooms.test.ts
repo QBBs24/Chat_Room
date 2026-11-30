@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from 'supertest';
+import sharp from 'sharp';
 import { v4 as uuidv4 } from 'uuid';
 import { createApp } from '../src/app.js';
 
@@ -12,6 +13,7 @@ interface StoredMessage {
   format: string;
   version: number;
   imageUrl: string | null;
+  fullImageUrl: string | null;
   createdAt: Date;
 }
 
@@ -56,9 +58,10 @@ function createMockDeps() {
     },
   };
 
-  const uploadImage = vi.fn(async (_buf: Buffer, originalName: string) => ({
-    filename: `mock-${originalName}`,
-    imageUrl: `/api/images/mock-${originalName}`,
+  const uploadImage = vi.fn(async (_chatBuf: Buffer, _fullBuf: Buffer) => ({
+    filename: 'mock-chat.webp',
+    imageUrl: '/api/images/mock-chat.webp',
+    fullImageUrl: '/api/images/mock-full.webp',
   }));
 
   const broadcastToRoom = vi.fn();
@@ -179,16 +182,34 @@ describe('Chat Rooms API', () => {
       });
     expect(badRes.status).toBe(400);
 
+    const spoofedExeRes = await request(app)
+      .post('/api/rooms/1/messages')
+      .field('displayName', 'Alice')
+      .field('clientMessageId', uuidv4())
+      .attach('image', Buffer.from('MZ\x90\x00This is an exe'), {
+        filename: 'malware.jpg',
+        contentType: 'image/jpeg',
+      });
+    expect(spoofedExeRes.status).toBe(400);
+    expect(spoofedExeRes.body.error).toMatch(/not a valid or supported image/i);
+
+    const validPng = await sharp({
+      create: { width: 100, height: 80, channels: 3, background: { r: 10, g: 200, b: 100 } },
+    })
+      .png()
+      .toBuffer();
+
     const goodRes = await request(app)
       .post('/api/rooms/1/messages')
       .field('displayName', 'Alice')
       .field('clientMessageId', uuidv4())
-      .attach('image', Buffer.from([0x89, 0x50, 0x4e, 0x47]), {
+      .attach('image', validPng, {
         filename: 'pic.png',
         contentType: 'image/png',
       });
     expect(goodRes.status).toBe(201);
-    expect(goodRes.body.message.imageUrl).toBe('/api/images/mock-pic.png');
+    expect(goodRes.body.message.imageUrl).toBe('/api/images/mock-chat.webp');
+    expect(goodRes.body.message.fullImageUrl).toBe('/api/images/mock-full.webp');
     expect(goodRes.body.message.content).toBeNull();
   });
 });

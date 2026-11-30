@@ -20,13 +20,10 @@ async function fetchFromSeaweedFS(targetUrl, init) {
         throw err;
     }
 }
-export async function uploadImageToSeaweedFS(buffer, originalName, mimeType) {
-    const ext = path.extname(originalName || '').toLowerCase() || '.png';
-    const safeExt = /^[a-z0-9.]+$/i.test(ext) ? ext : '.png';
-    const filename = `${uuidv4()}${safeExt}`;
+async function putWebpToSeaweedFS(buffer, filename) {
     const targetUrl = `${FILER_URL.replace(/\/$/, '')}${BUCKET_PATH}/${filename}`;
     const formData = new FormData();
-    const blob = new Blob([new Uint8Array(buffer)], { type: mimeType });
+    const blob = new Blob([new Uint8Array(buffer)], { type: 'image/webp' });
     formData.append('file', blob, filename);
     const response = await fetchFromSeaweedFS(targetUrl, {
         method: 'POST',
@@ -36,9 +33,19 @@ export async function uploadImageToSeaweedFS(buffer, originalName, mimeType) {
         const errorText = await response.text().catch(() => '');
         throw new Error(`SeaweedFS upload failed (${response.status}): ${errorText || response.statusText}`);
     }
+}
+export async function uploadImageVariantsToSeaweedFS(chatBuffer, fullBuffer) {
+    const id = uuidv4();
+    const chatFilename = `${id}-chat.webp`;
+    const fullFilename = `${id}-full.webp`;
+    await Promise.all([
+        putWebpToSeaweedFS(chatBuffer, chatFilename),
+        putWebpToSeaweedFS(fullBuffer, fullFilename),
+    ]);
     return {
-        filename,
-        imageUrl: `/api/images/${filename}`,
+        filename: chatFilename,
+        imageUrl: `/api/images/${chatFilename}`,
+        fullImageUrl: `/api/images/${fullFilename}`,
     };
 }
 export async function fetchImageFromSeaweedFS(filename) {

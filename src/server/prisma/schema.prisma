@@ -25,6 +25,7 @@ model Message {
   format          String   @default("tiptap-html")
   version         Int      @default(1)
   imageUrl        String?
+  fullImageUrl    String?
   createdAt       DateTime @default(now())
 
   @@index([roomId, messageId])

@@ -11,10 +11,11 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/jpeg',
   'image/jpg',
   'image/png',
-  'image/gif',
-  'image/webp',
-  'image/avif',
+  'image/heic',
+  'image/heif',
+  'image/tiff',
   'image/bmp',
+  'image/x-ms-bmp',
 ]);
 
 export function isValidUuidV4(value: unknown): value is string {
