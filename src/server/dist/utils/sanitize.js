@@ -6,9 +6,9 @@ export function sanitizeTipTapHtml(dirtyHtml) {
         allowedAttributes: {
             a: ['href', 'target', 'rel'],
         },
-        allowedSchemes: ['http', 'https', 'mailto'],
+        allowedSchemes: ['http', 'https'],
         allowedSchemesByTag: {
-            a: ['http', 'https', 'mailto'],
+            a: ['http', 'https'],
         },
         transformTags: {
             a: (tagName, attribs) => ({

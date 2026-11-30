@@ -6,7 +6,7 @@ export function sanitizeMessageHtml(dirtyHtml: string): string {
   return DOMPurify.sanitize(dirtyHtml, {
     ALLOWED_TAGS,
     ALLOWED_ATTR: ['href', 'target', 'rel'],
-    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i,
+    ALLOWED_URI_REGEXP: /^https?:\/\//i,
   });
 }
 
@@ -14,7 +14,6 @@ export function isSafeLinkUrl(url: string): boolean {
   const trimmed = url.trim();
   return (
     trimmed.startsWith('https://') ||
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('mailto:')
+    trimmed.startsWith('http://')
   );
 }

@@ -169,7 +169,7 @@ export function MessageComposer({ onSend }: MessageComposerProps) {
     }
 
     if (!isSafeLinkUrl(trimmedUrl)) {
-      setLinkError('Please enter a valid link starting with http://, https://, or mailto:.');
+      setLinkError('Please enter a valid link starting with http:// or https://.');
       return;
     }
 
